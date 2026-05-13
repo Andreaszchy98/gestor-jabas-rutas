@@ -1,0 +1,6 @@
+{
+  "name": "Gestor de Rutas y Jabas",
+  "description": "Sistema integral para el control de inventario de jabas verdes y negras, logística de envíos y gestión de flota en almacén.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

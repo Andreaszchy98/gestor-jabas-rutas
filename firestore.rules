@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Admins ---
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      // Only existing admins can create new admins, or allow first creation for a specific email (bootstrap)
+      allow create, update: if isSignedIn() && (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com");
+      allow delete: if isAdmin() && adminId != request.auth.uid; // Prevent self-deletion if last admin
+    }
+
+    // --- Units ---
+    function isValidUnit(u) {
+      return u.number is string && u.number.size() > 0 && u.number.size() <= 50
+          && u.status in ['Available', 'In Route', 'In Pantano', 'Maintenance', 'Loading']
+          && u.jvPending is number && u.jvPending >= 0
+          && u.jnPending is number && u.jnPending >= 0;
+    }
+
+    match /units/{unitId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com");
+      allow update: if isSignedIn() && (
+            (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com")
+            || 
+            (isValidUnit(incoming()) && !isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastDriverId', 'lastRouteId', 'jvPending', 'jnPending', 'updatedAt', 'currentMovementId']) && incoming().number == existing().number)
+          );
+      allow delete: if isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com";
+    }
+
+    // --- Drivers ---
+    function isValidDriver(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+          && d.isActive is bool;
+    }
+
+    match /drivers/{driverId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com");
+    }
+
+    // --- Routes ---
+    function isValidRoute(r) {
+      return r.name is string && r.name.size() > 0 && r.name.size() <= 100;
+    }
+
+    match /routes/{routeId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com");
+    }
+
+    // --- Movements ---
+    function isValidMovement(m) {
+      return m.unitId is string && m.driverId is string && m.routeId is string
+          && m.jvOut is number && m.jvOut >= 0
+          && m.jnOut is number && m.jnOut >= 0
+          && m.folio is string && m.folio.size() > 0
+          && m.status in ['Active', 'Completed', 'Pantano', 'Loading'];
+    }
+
+    match /movements/{movementId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidMovement(incoming())
+          && (!('notes' in incoming()) || (incoming().notes is string && incoming().notes.size() <= 1000))
+          && exists(/databases/$(database)/documents/units/$(incoming().unitId))
+          && exists(/databases/$(database)/documents/drivers/$(incoming().driverId))
+          && exists(/databases/$(database)/documents/routes/$(incoming().routeId));
+      
+      allow update: if isSignedIn() && (
+            (isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com")
+            ||
+            (isValidMovement(incoming())
+              && (!('notes' in incoming()) || (incoming().notes is string && incoming().notes.size() <= 1000))
+              && (existing().status != 'Completed')
+              && incoming().diff(existing()).affectedKeys().hasAny(['status', 'jvIn', 'jnIn', 'entryTime', 'jvOut', 'jnOut', 'notes', 'folio', 'driverId'])
+            )
+          );
+      allow delete: if isAdmin() || request.auth.token.email == "jorgeandres980706@gmail.com";
+    }
+  }
+}

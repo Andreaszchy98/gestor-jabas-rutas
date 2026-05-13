@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "Unit": {
+      "title": "Unit",
+      "description": "A vehicle used for deliveries",
+      "type": "object",
+      "properties": {
+        "number": { "type": "string", "description": "Unit identification number" },
+        "status": { "type": "string", "enum": ["Available", "In Route", "In Pantano", "Maintenance"], "description": "Current status of the unit" },
+        "lastDriverId": { "type": "string", "description": "Reference to the last driver" },
+        "lastRouteId": { "type": "string", "description": "Reference to the last route" },
+        "jvPending": { "type": "number", "description": "Pending green crates" },
+        "jnPending": { "type": "number", "description": "Pending black crates" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["number", "status"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Vehicle driver information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["name"]
+    },
+    "Route": {
+      "title": "Route",
+      "description": "Delivery route information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Movement": {
+      "title": "Movement",
+      "description": "A record of an entry or exit of a unit",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "routeId": { "type": "string" },
+        "jvOut": { "type": "number", "description": "Green crates taken" },
+        "jnOut": { "type": "number", "description": "Black crates taken" },
+        "folio": { "type": "string", "description": "Voucher number" },
+        "exitTime": { "type": "string", "format": "date-time" },
+        "jvIn": { "type": "number", "description": "Green crates returned" },
+        "jnIn": { "type": "number", "description": "Black crates returned" },
+        "entryTime": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Active", "Completed", "Pantano"] },
+        "notes": { "type": "string", "description": "Observations or extra details" }
+      },
+      "required": ["unitId", "driverId", "routeId", "jvOut", "jnOut", "exitTime"]
+    }
+  },
+  "firestore": {
+    "units": {
+      "schema": "Unit",
+      "description": "Collection of vehicles"
+    },
+    "drivers": {
+      "schema": "Driver",
+      "description": "Collection of drivers"
+    },
+    "routes": {
+      "schema": "Route",
+      "description": "Collection of routes"
+    },
+    "movements": {
+      "schema": "Movement",
+      "description": "Log of unit movements"
+    }
+  }
+}
